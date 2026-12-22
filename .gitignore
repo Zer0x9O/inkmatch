@@ -6,7 +6,7 @@ __pycache__/
 *.txt
 *.json
 /*.html
-!/report.html
+!/template.html
 .vscode/
 .idea/
 .DS_Store
