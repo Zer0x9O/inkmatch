@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+*.py[cod]
+*.zip
+*.pdf
+*.txt
+*.json
+/*.html
+!/report.html
+.vscode/
+.idea/
+.DS_Store
+!/examples/**/*.txt

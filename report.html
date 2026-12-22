@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkmatch · Writing style report</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f5ef;color:#152f32;margin:auto;padding:30px 5%;max-width:1170px;font:16px/1.5 system-ui}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:2px solid}
+strong,h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+strong{font-size:32px;letter-spacing:-1px}strong:before{content:"✳";color:#bd4d2a;margin-right:10px}
+small,nav,th{font: bold 12px/1.6 monospace;text-transform:uppercase;letter-spacing:1px}
+nav{justify-content:flex-start;margin:24px 0;gap:8px}
+button{font:inherit;border:1px solid #acbab6;border-radius:5px;background:none;color:inherit;padding:9px 16px;cursor:pointer;overflow-wrap:anywhere}
+button[aria-pressed=true]{background:#15383b;color:white}
+h1{font-size:clamp(35px,5vw,65px);line-height:1.2;letter-spacing:-1.5px;overflow-wrap:anywhere}
+p{color:#485e5d;margin:7px 0 18px;font-size:14px}
+#check{background:#d7eee2;padding:7px 12px;border-radius:4px;font-size:14px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:12px 0}
+section{background:#fffefa;border:1px solid #d9ded6;border-radius:10px;padding:24px;min-width:0}
+h2{font-size:26px}article{margin:20px 0 0;overflow-wrap:anywhere}
+meter{display:block;width:100%;height:10px;margin-top:6px;appearance:none;background:#eee;border:none}
+meter::-webkit-meter-bar{background:#eee;border:none}meter::-webkit-meter-optimum-value{background:var(--ink)}
+meter::-moz-meter-bar{background:var(--ink)}
+table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:6px 0;border-bottom:1px solid #e5e6df}td:first-child,th:first-child{text-align:left}
+td:last-child{color:#a53f20}footer{border-top:1px solid #bcc9c4;margin-top:22px;padding-top:12px}
+@media(max-width:780px){main{grid-template-columns:1fr}section{padding:16px}button{padding:7px}th{letter-spacing:0}}
+</style>
+<header><strong>Inkmatch</strong><small id="summary"></small></header>
+<nav aria-label="Choose a sample"></nav>
+<small id="label"></small>
+<div class="line"><h1></h1><span id="check"></span></div>
+<p id="detail"></p>
+<main>
+<section><h2>Style distance</h2><p>Shorter bars mean a closer match.</p><div id="chart"></div></section>
+<section><h2>What separates the top two?</h2><p>Words per 1,000. Edge shows how much each word favors the closest match over the runner-up.</p>
+<table><thead><tr><th>Word</th><th>Sample</th><th>1st</th><th>2nd</th><th>Edge</th></tr></thead><tbody></tbody></table></section>
+</main>
+<footer><small>Method</small><p>Distance adds up absolute differences in word frequencies across 104 common English words. The table shows the six largest positive contributions to the lead. Other words can offset them. Rankings depend on the reference texts and cannot establish identity.</p></footer>
+<script>
+const data=__DATA__;
+const get=s=>document.querySelector(s);
+function add(parent,tag,value){
+  const node=document.createElement(tag);
+  node.textContent=value;
+  parent.append(node);
+  return node;
+}
+const hits=data.filter(r=>r.expected===r.ranking[0].author).length;
+get('#summary').textContent=data[0].expected ? 'Book challenge   /   '+hits+' of '+data.length+' correct' : 'Local analysis';
+function show(r){
+  const [first,second]=r.ranking;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',data[i]===r));
+  get('#label').textContent=(first.distance===second.distance?'Tied for first':'Closest match')+'   /   '+r.words.toLocaleString('en-US')+' words analyzed';
+  get('h1').textContent=first.author;
+  const check=get('#check');
+  check.hidden=!r.expected;
+  check.textContent=first.author===r.expected?'✓ Correct match':'Expected '+r.expected;
+  check.style.background=first.author===r.expected?'#d7eee2':'#ffdecc';
+  get('#detail').textContent='Gap to '+second.author+' is '+(second.distance-first.distance).toFixed(2)+' distance units.'+
+    (Math.min(r.words,...r.ranking.map(x=>x.words))<1000?' Short samples may give unstable results.':'');
+  get('#chart').replaceChildren();
+  r.ranking.forEach((x,i)=>{
+    const row=add(get('#chart'),'article','');
+    const line=add(row,'div','');
+    line.className='line';
+    add(line,'span',x.author);
+    add(line,'b',x.distance.toFixed(2));
+    const bar=add(row,'meter','');
+    bar.setAttribute('aria-label',x.author);
+    bar.max=r.ranking.at(-1).distance||1;
+    bar.value=x.distance;
+    bar.style.setProperty('--ink',i?'#9bb5b1':'#007662');
+  });
+  get('tbody').replaceChildren();
+  const gap=(w,x)=>Math.abs(r.rates[w]-x.rates[w]);
+  const edge=w=>gap(w,second)-gap(w,first);
+  const words=Object.keys(r.rates).filter(w=>edge(w)>0).sort((a,b)=>edge(b)-edge(a));
+  for(const w of words.slice(0,6)){
+    const row=add(get('tbody'),'tr','');
+    add(row,'td',w);
+    for(const n of [r.rates[w],first.rates[w],second.rates[w],edge(w)])add(row,'td',n.toFixed(2));
+  }
+  if(!words.length)add(add(get('tbody'),'tr',''),'td','No positive edge').colSpan=5;
+}
+const buttons=data.map(r=>{
+  const btn=add(get('nav'),'button',r.sample);
+  btn.onclick=()=>show(r);
+  return btn;
+});
+show(data[0]);
+</script>
+</html>
