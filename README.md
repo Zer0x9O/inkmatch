@@ -1,82 +1,99 @@
 # Inkmatch
 
-**Can everyday words tell two novelists apart?** Inkmatch compares writing samples using 104 common English words. It ranks the closest matches and shows which words tipped the result.
+Inkmatch compares an English writing sample with texts you choose. It ranks the closest matches and shows which words influenced the result.
 
-Python 3.11+ · Standard library only · Runs offline
+It measures how often writers use 104 common words such as *the*, *we*, and *and*. **A lower score means a closer match.** Even if the actual author is missing, Inkmatch will still rank the available texts.
 
-[Read the Python walkthrough](docs/walkthrough.md) to trace a prediction, investigate the Dickens error, and try five exercises.
+**Python 3.11 or later** · Runs offline · No packages to install
 
-## Try it in a minute
+[Try the example](#try-the-example) · [Compare your own texts](#compare-your-own-texts) · [Follow the math and Python](docs/walkthrough.md)
 
-Open [the interactive report](docs/demo.html) in a browser after downloading the repository. Select **unknown2** to investigate the one wrong prediction. The report contains aggregate counts and rates, so you can explore all four results without the original novels.
+## Try the example
 
-To run the full pipeline on a tiny fictional example, open a terminal at the repository root.
+Open a terminal in the folder that contains `inkmatch.py`. Run this command to compare a mystery passage with two writing samples.
 
 ```powershell
 python inkmatch.py --sample examples/mystery.txt --refs examples/references --html result.html
 ```
 
-Open the newly created `result.html`. The group travel log should rank ahead of the diary. This example demonstrates the interface. The passages are much too short for reliable attribution.
+You should see this ranking in the terminal.
 
-## The book challenge
+```text
+mystery (23 words)
+     0.00  Field
+   932.81  Diary
+```
 
-Each author has one reference novel and one different novel to identify. The program ranked the correct author first for **3 of 4** samples. Four comparisons are too few to estimate general accuracy.
+**Why did Field score zero?** The [mystery passage](examples/mystery.txt) describes a train trip. [Field](examples/references/Field.txt) describes a hike. Both use *we* three times in 23 words, and the rates for all 103 other tracked words match too. A zero score means the measured patterns match. It cannot establish who wrote the passages.
 
-| Sample | Test novel | Closest reference | Distance | Result |
-|---|---|---|---:|---|
-| unknown1 | The Sign of the Four | Doyle · A Study in Scarlet | 90.35 | Correct |
-| unknown2 | A Tale of Two Cities | Doyle · A Study in Scarlet | 80.21 | Missed Dickens |
-| unknown3 | Emma | Austen · Pride and Prejudice | 81.84 | Correct |
-| unknown4 | Adventures of Huckleberry Finn | Twain · The Adventures of Tom Sawyer | 155.89 | Correct |
+Open `result.html` in a browser. The shortest bar shows the closest match. The table below it explains which words helped Field beat [Diary](examples/references/Diary.txt).
 
-### Why Dickens looked like Doyle
+> To run the example again, choose a new HTML filename or leave off `--html result.html`. Inkmatch protects existing reports from being overwritten.
 
-The strongest clue was a single letter. **“I”** appeared 14.24 times per thousand words in *A Tale of Two Cities*, 20.16 in Doyle’s reference and 34.82 in Dickens’s *Great Expectations*. That word alone gave Doyle a 14.66-point advantage. **“The”** added another 14.21 points. Together they explain about 72% of the net 40.01-point lead, using unrounded rates.
+## Compare your own texts
 
-This suggests a possible confounder. A first-person narrator like Pip can influence the profile as much as the author. A follow-up experiment could compare several books per author, group them by narrative perspective, and reserve fresh novels for testing.
+1. Save the unknown text as `mystery.txt` beside `inkmatch.py`.
+2. Create a folder called `references` beside it. Put at least two UTF-8 text files inside, such as `Austen.txt` and `Dickens.txt`. Inkmatch uses the filenames as labels.
+3. Keep the mystery text and any copies outside `references`. Run the command below.
 
-## Reproduce the results
+```powershell
+python inkmatch.py --sample mystery.txt --refs references --html comparison.html
+```
 
-If you have the second edition companion ZIP, leave it compressed. The command below assumes it sits one directory above this repository.
+Use long passages of similar length when possible. Remove headers and publisher notes consistently. Inkmatch reads custom files in full, so repeated boilerplate can influence the ranking.
+
+| If you want to… | Use this option |
+|---|---|
+| See just the ranking | Omit `--html comparison.html` |
+| Save the rankings and word rates as JSON | Add `--json > scores.json` |
+| See every option | Run `python inkmatch.py --help` |
+
+Reports contain file labels and word statistics. Review them before sharing.
+
+## See how Inkmatch did on four novels
+
+After downloading the repository, open [docs/demo.html](docs/demo.html) in a browser. The demo includes the results, so you can explore them without Python or the original books.
+
+Each author had one reference novel and one different novel to identify. Inkmatch matched **three of the four** correctly.
+
+| Test novel | Actual author | Closest match | Distance |
+|---|---|---|---:|
+| The Sign of the Four | Doyle | Doyle | 90.35 |
+| A Tale of Two Cities | Dickens | **Doyle** | 80.21 |
+| Emma | Austen | Austen | 81.84 |
+| Adventures of Huckleberry Finn | Twain | Twain | 155.89 |
+
+The wrong prediction had the lowest distance in the table. That’s a good reason to treat distance as a measure of similarity, never as a probability. Four books are too few to estimate accuracy on new texts.
+
+Select **unknown2** in the demo, then [see why Doyle outranked Dickens](docs/walkthrough.md#why-doyle-outranked-dickens).
+
+<details>
+<summary>Reproduce the book challenge</summary>
+
+Leave the second-edition companion archive compressed. Put `additional_book_files.zip` one folder above the repository and run this command from the repository root.
 
 ```powershell
 python inkmatch.py --book ../additional_book_files.zip --html challenge.html
 ```
 
-The loader reads the chapter 11 files directly, skipping the first 1,000 whitespace-separated items of every book to reduce front matter. This heuristic can also remove opening prose. The answer key comes from the title pages and is attached after scoring.
+Inkmatch skips the first 1,000 whitespace-separated items in each chapter 11 text to reduce introductory material. This can also remove opening prose.
 
-For your own English texts, put two or more UTF-8 files in a reference directory. Each filename supplies a label. Keep the mystery text separate. Use comparable lengths and remove headers consistently. Custom files are processed in full.
+</details>
 
-```powershell
-python inkmatch.py --sample mystery.txt --refs references --json > scores.json
-```
+## Explore the code
 
-Reports include filenames without extensions and word statistics. Review them before sharing. Choose a fresh output filename for each HTML report.
+- [Walkthrough](docs/walkthrough.md) — calculate a score by hand, change one word in Python, and interpret the result.
+- [Python source](inkmatch.py) — read the files, count words, and rank the matches.
+- [Report template](report.html) — see how the browser explains the ranking.
+- [Tests](tests/test_inkmatch.py) — check the calculations and command-line behavior.
 
-## How scoring works
-
-1. Normalize case and curly apostrophes. Count words, keeping contractions together.
-2. For each tracked word, divide its count by the total word count and multiply by 1,000.
-3. Sum the absolute differences between the sample and each reference across all 104 rates. This is Manhattan distance. Smaller values rank higher. Exact ties sort alphabetically.
-4. For each word, subtract the winner’s absolute difference from the runner-up’s. The report shows the six largest positive contributions to the winner’s lead.
-
-The tool always ranks the available candidates, even if the true author is absent. Distances are descriptive scores. They carry no probability or proof of authorship.
-
-## Development and verification
+Run both checks locally with the following commands. [GitHub Actions](.github/workflows/tests.yml) uses the same checks on Python 3.11 through 3.14.
 
 ```powershell
 python -m doctest inkmatch.py
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs both commands on Python 3.11 through 3.14. The tests use synthetic inputs, including a ZIP with deliberately misleading labels to check that predictions depend on text alone.
-
-| File | What to inspect |
-|---|---|
-| [inkmatch.py](inkmatch.py) | Tokenization, frequency profiles, distance calculation, ZIP reader and CLI |
-| [report.html](report.html) | Offline report template and word-level explanations |
-| [tests/test_inkmatch.py](tests/test_inkmatch.py) | Edge cases, invariants and end-to-end checks |
-
 ## Project background
 
-An AI-assisted capstone inspired by chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning). ChatGPT assisted with implementation, tests and documentation. The comparison uses explicit rules and runs without an AI service. The book, publisher code and companion texts are excluded.
+Chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning), inspired this project. ChatGPT assisted with implementation, testing, and documentation. Inkmatch runs locally without an AI service. The repository excludes the book, publisher code, and companion texts.
