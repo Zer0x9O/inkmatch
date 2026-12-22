@@ -104,7 +104,7 @@ Inkmatch skips the first 1,000 whitespace-separated items in each chapter 11 tex
 - [Report template](report.html) — see how the browser explains the ranking.
 - [Tests](tests/test_inkmatch.py) — check the calculations and command-line behavior.
 
-Run both checks locally with the following commands. [GitHub Actions](.github/workflows/tests.yml) uses the same checks on Python 3.11 through 3.14.
+Run both checks locally with the following commands. [See how GitHub runs them on Python 3.11 through 3.14](.github/workflows/README.md).
 
 ```powershell
 python -m doctest inkmatch.py
