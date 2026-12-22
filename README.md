@@ -10,6 +10,8 @@ It measures how often writers use 104 common words such as *the*, *we*, and *and
 
 ## Try the example
 
+Keep `template.html` beside `inkmatch.py`. The program reads this template and writes a separate report to the filename you pass to `--html`.
+
 Open a terminal in the folder that contains `inkmatch.py`. Run this command to compare a mystery passage with two writing samples.
 
 ```powershell
@@ -101,7 +103,7 @@ Inkmatch skips the first 1,000 whitespace-separated items in each chapter 11 tex
 
 - [Walkthrough](docs/walkthrough.md) — calculate a score by hand, change one word in Python, and interpret the result.
 - [Python source](inkmatch.py) — read the files, count words, and rank the matches.
-- [Report template](report.html) — see how the browser explains the ranking.
+- [Report template](template.html) — see how the browser explains the ranking.
 - [Tests](tests/test_inkmatch.py) — check the calculations and command-line behavior.
 
 Run both checks locally with the following commands. [See how GitHub runs them on Python 3.11 through 3.14](.github/workflows/README.md).
@@ -115,4 +117,4 @@ python -m unittest discover -s tests -v
 
 Chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning), inspired this project. Inkmatch runs locally without an AI service. The repository excludes the book, publisher code, and companion texts.
 
-AI helped generate the flowcharts in this README and the [walkthrough](docs/walkthrough.md). It also helped style [demo.html](docs/demo.html) and [report.html](report.html).
+AI helped generate the flowcharts in this README and the [walkthrough](docs/walkthrough.md). It also helped style [demo.html](docs/demo.html) and [template.html](template.html).

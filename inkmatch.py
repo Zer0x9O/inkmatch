@@ -71,7 +71,7 @@ def benchmark(path):
 
 
 def render(results):
-    template = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    template = Path(__file__).with_name("template.html").read_text(encoding="utf-8")
     # A filename can contain markup. Keep it inside the script's JSON data.
     payload = json.dumps(results, ensure_ascii=True).replace("<", r"\u003c")
     return template.replace("__DATA__", payload)

@@ -266,7 +266,7 @@ Both paths build profiles for at least two references. The program scores the sa
 
 The `--json` option prints a list of results. Each includes the sample label, total word count, rates, and ranking. Book results also include the expected author.
 
-The `--html` option calls `render()`. Python converts the results to JSON, escapes literal less-than signs so labels cannot close the script element, and inserts the data into [report.html](../report.html). JavaScript redraws the chart and calculates each word’s edge when you select a sample.
+The `--html` option calls `render()`. Python converts the results to JSON, escapes literal less-than signs so labels cannot close the script element, and inserts the data into [template.html](../template.html). JavaScript redraws the chart and calculates each word’s edge when you select a sample.
 
 The report works offline. File mode `"x"` prevents the program from overwriting an existing report.
 
