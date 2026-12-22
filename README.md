@@ -30,6 +30,23 @@ Open `result.html` in a browser. The shortest bar shows the closest match. The t
 
 > To run the example again, choose a new HTML filename or leave off `--html result.html`. Inkmatch protects existing reports from being overwritten.
 
+## How Inkmatch finds a match
+
+Inkmatch applies the same word-counting rules to the mystery passage and every reference. It then compares each reference with the mystery passage.
+
+```mermaid
+flowchart TD
+    A["Mystery passage"] --> C["Split each text into words"]
+    B["Reference texts"] --> C
+    C --> D["Calculate rates for 104 common words"]
+    D --> E["Add up the word rate gaps for each reference"]
+    E --> F["Rank references by smallest distance"]
+    F --> G["Show the closest match"]
+    F --> H["Explain the lead in the optional HTML report"]
+```
+
+[Follow a prediction step by step](docs/walkthrough.md#change-one-word-in-python) to see why editing one word changes two rates.
+
 ## Compare your own texts
 
 1. Save the unknown text as `mystery.txt` beside `inkmatch.py`.
@@ -65,7 +82,7 @@ Each author had one reference novel and one different novel to identify. Inkmatc
 
 The wrong prediction had the lowest distance in the table. That’s a good reason to treat distance as a measure of similarity, never as a probability. Four books are too few to estimate accuracy on new texts.
 
-Select **unknown2** in the demo, then [see why Doyle outranked Dickens](docs/walkthrough.md#why-doyle-outranked-dickens).
+Select **A Tale of Two Cities** in the demo, then [see why Doyle outranked Dickens](docs/walkthrough.md#why-doyle-outranked-dickens).
 
 <details>
 <summary>Reproduce the book challenge</summary>
@@ -96,5 +113,6 @@ python -m unittest discover -s tests -v
 
 ## Project background
 
-Chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning), inspired this project. ChatGPT assisted with implementation, testing, and documentation. Inkmatch runs locally without an AI service. The repository excludes the book, publisher code, and companion texts.
-AI assistance was used for the visual design, layout, and CSS styling of [demo.html](docs/demo.html) and [report.html](report.html).
+Chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning), inspired this project. Inkmatch runs locally without an AI service. The repository excludes the book, publisher code, and companion texts.
+
+AI helped generate the flowcharts in this README and the [walkthrough](docs/walkthrough.md). It also helped style [demo.html](docs/demo.html) and [report.html](report.html).
