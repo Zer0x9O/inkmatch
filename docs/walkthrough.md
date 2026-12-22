@@ -1,286 +1,244 @@
-# How Inkmatch identifies a writing style
+# How Inkmatch scores a writing sample
 
-Why does a passage about a train score **zero distance** from a passage about a creek? Run the example below and follow the numbers from the input files to the final report. Then use the same method to investigate a wrong prediction on a full novel.
+[Back to the README](../README.md) · [Python source](../inkmatch.py) · [Jump to the Python experiment](#change-one-word-in-python)
 
-[Project overview](../README.md) · [Python source](../inkmatch.py) · [Tests](../tests/test_inkmatch.py) · [Report template](../report.html)
+A train trip and a hike get a distance of **0.00**. Change just one word and the distance jumps to **86.96**. You can work out both scores with a pencil, then check them in Python.
 
-## 1. Run a prediction
+## Read the two passages
 
-Use Python 3.11 or later. Run these commands from the repository root. Everything runs locally with the standard library.
+Here’s the [mystery passage](../examples/mystery.txt). Count how often it uses **we**.
 
-```powershell
-python inkmatch.py --sample examples/mystery.txt --refs examples/references
-```
+> **We** closed the gate and **we** took our seats by the window. At noon **we** checked the clock and waited for the train.
 
-```text
-mystery (23 words)
-     0.00  Field
-   932.81  Diary
-```
+Now count **we** in [Field](../examples/references/Field.txt), one of the two reference texts.
 
-Read the [mystery passage](../examples/mystery.txt), [Field](../examples/references/Field.txt), and [Diary](../examples/references/Diary.txt). Both the mystery passage and Field contain 23 words. They use the same counts for every word Inkmatch tracks. The words *train* and *creek* contribute to the total length, but neither has its own feature.
+> **We** carried the maps and **we** followed the creek. At dusk **we** left our packs by the bridge and waited for the others.
 
-| Tracked word | Mystery count | Field count | Rate per 1,000 in both |
+Each passage contains 23 words. Both use *we* three times. Inkmatch counts *We* and *we* together and ignores the periods.
+
+## Turn counts into rates
+
+Suppose we copied Field twice into one file. It would contain six instances of *we* in 46 words. The count doubled, but the writing pattern stayed the same.
+
+To compare texts of different lengths, Inkmatch measures how often a word appears **per 1,000 words**. This is called *normalization*.
+
+$$
+\text{Rate} = \frac{\text{Occurrences of the word}}{\text{Total words in the passage}} \times 1000
+$$
+
+| Passage | Count of *we* | Total words | Rate per 1,000 |
 |---|---:|---:|---:|
-| the | 4 | 4 | 173.91 |
-| we | 3 | 3 | 130.43 |
-| and | 2 | 2 | 86.96 |
-| at | 1 | 1 | 43.48 |
-| by | 1 | 1 | 43.48 |
-| for | 1 | 1 | 43.48 |
-| our | 1 | 1 | 43.48 |
+| Mystery | 3 | 23 | 130.43 |
+| Field | 3 | 23 | 130.43 |
+| Field repeated twice | 6 | 46 | 130.43 |
+| [Diary](../examples/references/Diary.txt) | 0 | 22 | 0.00 |
 
-All other tracked words have zero counts in both passages. A perfect score here means the **measured profiles** match. It tells us nothing about whether the same person wrote both passages.
+The number 130.43 expresses a rate. The original passage still contains just three instances of *we*.
 
-## 2. Follow the Python execution
+Inkmatch calculates a rate for each of 104 common words. Together, the rates form a **profile**. In machine learning, each measurement is a *feature*, and the ordered list of measurements is a *vector*.
 
-```mermaid
-flowchart TD
-    A["main parses arguments"] --> B{"Input mode"}
-    B -->|Custom| C["Read sample and references"]
-    B -->|Book| D["benchmark reads ZIP"]
-    C --> E["profile each reference"]
-    D --> E
-    E --> F["compare profiles the sample and ranks references"]
-    F --> G["Print ranking or JSON"]
-    F --> H["Optionally render HTML"]
-```
+Words such as *train* and *creek* count toward the total length. Neither has its own rate in the profile. That’s how two passages about different topics can look alike to Inkmatch.
 
-Start at the bottom of [inkmatch.py](../inkmatch.py). The guard `if __name__ == "__main__":` calls `main()` when the file runs as a script. Importing the module lets tests and experiments call its functions without starting the command-line interface.
+## Add up the differences
 
-| Python component | Job in Inkmatch |
-|---|---|
-| Module docstring and `argparse` | Supply the help description and parse options |
-| `Path` | Find files, extract names, and read or write text |
-| `ZipFile` and `BadZipFile` | Read the chapter archive and report invalid archives |
-| `re` and `Counter` | Extract words and count occurrences |
-| `json` | Serialize the nested result for other programs and the browser |
+For each tracked word, subtract the two rates and take the absolute value. This gives the size of the gap regardless of which text uses the word more often.
 
-Run `python inkmatch.py --help` to see the available options. Choose either `--book` or `--sample`. The check `bool(args.sample) != bool(args.refs)` rejects supplying just one member of the sample/reference pair.
+| Word | Mystery rate | Field rate | Gap |
+|---|---:|---:|---:|
+| the | 173.91 | 173.91 | 0 |
+| we | 130.43 | 130.43 | 0 |
+| and | 86.96 | 86.96 | 0 |
+| at, by, for, our (each) | 43.48 | 43.48 | 0 |
+| Remaining 97 words (each) | 0 | 0 | 0 |
+| **Total distance** | | | **0.00** |
 
-In custom mode, `sorted(args.refs.glob("*.txt"))` finds text files directly inside the directory. The file stem supplies its label. The program checks `samefile()` to prevent the sample from matching itself. A copy under a different filename can still leak into the reference set, so check the contents too.
+Adding all 104 gaps gives the **Manhattan distance**, also called L1 distance.
 
-## 3. Turn a passage into numbers
+$$
+D = \sum_{i=1}^{104} |s_i - r_i|
+$$
 
-The uppercase name `WORDS` marks a constant by convention. Calling `.split()` on a multiline string makes a list of 104 common words, including pronouns, articles and conjunctions. Choosing measurements by hand is called **feature engineering**. These words can capture writing habits across topics, though narrator and genre can influence them too.
+Read this as “for every word, add the gap between its sample rate and its reference rate.” The letter $i$ identifies the word, $s_i$ is its sample rate, and $r_i$ is its reference rate.
 
-Open Python with `python` and try the following blocks in the same session.
+### Where does Diary’s 932.81 come from?
+
+Diary starts with “I thought I knew the route.” It uses *I* three times and *we* zero times. The mystery passage does the reverse. Both differences increase the distance.
+
+| Word | Mystery | Diary | Absolute gap |
+|---|---:|---:|---:|
+| we | 130.43 | 0.00 | 130.43 |
+| I | 0.00 | 136.36 | 136.36 |
+| the | 173.91 | 45.45 | 128.46 |
+| All other words combined | | | 537.55 |
+| **Total** | | | **932.81** |
+
+Inkmatch keeps full precision until it displays the result. Adding rounded rows by hand can differ by 0.01.
+
+Field wins because 0.00 is smaller than 932.81. Choosing the closest stored example is called **one-nearest-neighbor classification**. If two distances are equal, Inkmatch lists the labels alphabetically. Neither candidate has a numerical advantage in a tie.
+
+## Change one word in Python
+
+Replace the first *We* in the mystery passage with *I*. Before running the code, predict which word rates will change.
+
+1. The passage still has 23 words.
+2. The count of *we* drops from three to two. Its rate falls by 1,000 ÷ 23.
+3. The count of *I* rises from zero to one. Its rate rises by the same amount.
+
+Both changes move the passage away from Field. Taking absolute values keeps the two changes from canceling out.
+
+$$
+D = \frac{1000}{23} + \frac{1000}{23} = \frac{2000}{23} \approx 86.96
+$$
+
+To check the prediction, open a terminal in the folder containing `inkmatch.py`, type `python`, and paste this complete example. It changes a string in memory and leaves the files untouched.
 
 ```python
-from inkmatch import TOKEN, WORDS, profile
+from pathlib import Path
+from inkmatch import compare, profile
 
-text = "The cat and the dog."
-clean = text.casefold().replace("’", "'")
-print(TOKEN.findall(clean))  # ['the', 'cat', 'and', 'the', 'dog']
-size, rates = profile(text)
-print(size, len(rates), rates["the"], rates["and"])  # 5 104 400.0 200.0
+sample = Path("examples/mystery.txt").read_text(encoding="utf-8")
+folder = Path("examples/references")
+refs = {}
+for path in folder.glob("*.txt"):
+    refs[path.stem] = profile(path.read_text(encoding="utf-8"))
+
+edited = sample.replace("We", "I", 1)
+for label, text in [("Original", sample), ("Edited", edited)]:
+    result = compare(label, text, refs)
+    for row in result["ranking"]:
+        print(label, row["author"], round(row["distance"], 2))
+
 ```
 
-### Tokenization
+Press Enter on a blank line to finish the loop. You should see the following output.
 
-Case folding makes uppercase and lowercase comparable. Replacing curly apostrophes lets the same pattern handle both forms. The compiled regular expression is reusable.
+```text
+Original Field 0.0
+Original Diary 932.81
+Edited Field 86.96
+Edited Diary 845.85
+```
+
+Field still wins. The change moved the sample closer to Diary by the same amount it moved away from Field. A single edit has a large effect because the passage is so short.
+
+To inspect the original word rates in the same Python session, run this snippet.
+
+```python
+size, rates = profile(sample)
+print(size, len(rates), round(rates["we"], 2))
+# 23 104 130.43
+```
+
+The three numbers are the total words, the number of tracked words, and the rate for *we*. Type `exit()` to return to the terminal.
+
+## Why Doyle outranked Dickens
+
+Open [demo.html](demo.html) in a browser from your downloaded copy and select **unknown2**. The mystery book is *A Tale of Two Cities* by Charles Dickens. Inkmatch picked Arthur Conan Doyle.
+
+The four columns below show distances to each author’s reference book. Read across each row. The **smallest number** wins.
+
+| Mystery book | Doyle | Dickens | Austen | Twain |
+|---|---:|---:|---:|---:|
+| The Sign of the Four | **90.35** | 134.18 | 195.21 | 163.48 |
+| A Tale of Two Cities | **80.21** | 120.22 | 160.88 | 132.22 |
+| Emma | 197.37 | 197.00 | **81.84** | 233.97 |
+| Adventures of Huckleberry Finn | 238.43 | 200.01 | 300.59 | **155.89** |
+
+For *A Tale of Two Cities*, Doyle led Dickens by **120.22 − 80.21 = 40.01 points**. Where did that lead come from?
+
+### Read the Edge column
+
+In the report, **Edge** tells you how much one word helped the winner beat the runner-up. Start with *I*.
+
+| Book | Rate of *I* per 1,000 | Gap from the mystery book |
+|---|---:|---:|
+| Mystery — *A Tale of Two Cities* | 14.24 | — |
+| Doyle — *A Study in Scarlet* | 20.16 | 5.92 |
+| Dickens — *Great Expectations* | 34.82 | 20.58 |
+
+Subtract the winner’s gap from the runner-up’s gap. For *I*, that gives **20.58 − 5.92 = 14.66 points** in Doyle’s favor. The word *the* added another 14.21 points. Together, these two words account for about 72% of the 40.01-point lead.
+
+The report shows up to six words that favor the winner. Other words may favor the runner-up, so the displayed values can add up to more than the final lead. To recover the exact lead, include positive and negative contributions from all 104 words before rounding.
+
+### What could explain the mistake?
+
+Pip tells *Great Expectations* in the first person. *A Tale of Two Cities* mostly uses third-person narration. That difference could explain why the two Dickens books use *I* at different rates.
+
+To test this idea, compare several books per author and group them by narrative perspective. Keep entire novels aside for testing so chapters from the same book cannot appear on both sides of the comparison.
+
+Inkmatch got three of four predictions right. One changed result would move the score by 25 percentage points. The 75% figure describes this exercise alone.
+
+## Find the math in the code
+
+Start with `profile()` and `compare()` in [inkmatch.py](../inkmatch.py). These two functions do the counting and scoring.
+
+| Python expression | What it does |
+|---|---|
+| `size, rates = profile(text)` | Unpacks the word count and the dictionary of 104 rates. |
+| `1000 * tokens[w] / size` | Converts the count for word `w` to a rate per 1,000. |
+| `abs(rates[w] - ref[w])` | Finds one word’s gap. |
+| `sum(gaps.values())` | Adds the gaps to get the distance. |
+| `result["ranking"][0]["author"]` | Reads the first label in the sorted ranking. |
+
+<details>
+<summary>How does Python decide what counts as a word?</summary>
+
+The program uses `casefold()` to ignore capitalization and replaces curly apostrophes with straight ones. The regular expression below extracts words, a step called *tokenization*.
 
 ```python
 r"[^\W\d_]+(?:'[^\W\d_]+)*"
 ```
 
-| Part | How to read it |
-|---|---|
-| `r"..."` | Python passes the backslashes through to the regex engine. |
-| `[^\W\d_]` | Keep word characters except decimal digits and underscores. For ordinary English prose this captures letters. |
-| `+` | Match one or more consecutive characters. |
-| `(?:'[^\W\d_]+)*` | Allow zero or more apostrophe-led parts without capturing them separately. |
+The first part matches a run of letters in ordinary English prose. The second allows apostrophes followed by more letters. That keeps `it's` together, so it contributes nothing to the count of `it`. A hyphen splits a word into two tokens.
 
-The token `it's` stays whole, so it contributes nothing to the count of `it`. A hyphen splits a word into separate tokens. This choice affects both counts and the denominator.
+`Counter` counts each token and returns zero for missing words. Its `total()` includes untracked words. If the text is empty or contains no tracked word, `profile()` raises `ValueError`.
 
-### Counting and normalization
+</details>
 
-Here is the core of `profile()` expanded into a loop for valid input.
+<details>
+<summary>How do files become a ranking?</summary>
 
-```python
-from collections import Counter
+The guard `if __name__ == "__main__":` starts `main()` when you run the script. Importing the functions for the experiment skips the command-line interface.
 
-tokens = Counter(TOKEN.findall(clean))
-size = tokens.total()
-expanded = {}
-for word in WORDS:
-    expanded[word] = 1000 * tokens[word] / size
-assert expanded == rates
-```
+- **Custom files.** Use `--sample` and `--refs` together. Inkmatch reads each `.txt` file directly inside the reference folder. The filename without its extension becomes the label. The program rejects the sample itself as a reference, but a separate copy can still slip through.
+- **Book challenge.** With `--book`, `benchmark()` reads the chapter 11 files from the ZIP and skips the first 1,000 whitespace-separated items in each. It uses the order of `AUTHORS` to pair numbered samples with expected answers. Changing that order can break the answer key.
 
-A missing key in a Counter returns zero. The actual function checks for empty input and uses `any(tokens[w] for w in WORDS)` to ensure at least one tracked word occurs. The generator stops as soon as it finds a positive count. Unsuitable input raises `ValueError`.
+Both paths build profiles for at least two references. The program scores the sample before attaching any expected answer. It sorts by distance first and label second.
 
-The dictionary comprehension builds the same mapping as the loop. The function returns a tuple, which the assignment `size, rates = profile(text)` unpacks into two variables.
+</details>
 
-**Why divide by total words?** A book containing 500 instances of *the* in 10,000 words and a book containing 5,000 in 100,000 both use *the* 50 times per thousand. Normalization makes their rates comparable. Short passages still give unstable estimates.
+<details>
+<summary>How do JSON and HTML use the scores?</summary>
 
-Think of the dictionary as a vector with 104 named coordinates. To see them in a fixed order, use `[rates[w] for w in WORDS]`. The rates can sum to less than 1,000 because the denominator includes untracked words.
+The `--json` option prints a list of results. Each includes the sample label, total word count, rates, and ranking. Book results also include the expected author.
 
-## 4. Rank the references
+The `--html` option calls `render()`. Python converts the results to JSON, escapes literal less-than signs so labels cannot close the script element, and inserts the data into [report.html](../report.html). JavaScript redraws the chart and calculates each word’s edge when you select a sample.
 
-`compare(label, text, references)` requires at least two reference profiles. Try this miniature example.
+The report works offline. File mode `"x"` prevents the program from overwriting an existing report.
 
-```python
-from inkmatch import compare
+</details>
 
-refs = {"A": profile("we sing"), "B": profile("they sing")}
-result = compare("mystery", "they walk", refs)
-for row in result["ranking"]:
-    print(row["author"], row["distance"])
-# B 0.0
-# A 1000.0
-```
+## Check your understanding
 
-| Feature | Mystery | A | B | Gap to A | Gap to B |
-|---|---:|---:|---:|---:|---:|
-| we | 0 | 500 | 0 | 500 | 0 |
-| they | 500 | 0 | 500 | 500 | 0 |
-| All remaining features | 0 | 0 | 0 | 0 | 0 |
-| **Total distance** | | | | **1,000** | **0** |
-
-Inkmatch uses **Manhattan distance**, also called L1 distance. For each word, subtract the reference rate from the mystery rate, take the absolute value and sum the gaps. Absolute values prevent differences in opposite directions from canceling.
-
-```python
-for author, (length, ref) in refs.items():
-    gaps = {w: abs(result["rates"][w] - ref[w]) for w in WORDS}
-    print(author, length, sum(gaps.values()))
-```
-
-The loop unpacks the dictionary key and the nested pair returned by `profile()`. Each candidate becomes a row containing its name, length, distance and rates. The program appends rows to a list and then sorts it in place.
-
-```python
-ranking = result["ranking"]
-ranking.sort(key=lambda row: (row["distance"], row["author"]))
-```
-
-The lambda returns a pair of sorting keys. The smaller distance comes first. Alphabetical order resolves exact ties for reproducibility. A tied winner has no numerical advantage.
-
-This is a **one-nearest-neighbor classifier** with hand-selected features. It stores examples and chooses the closest one. There are no trained neural weights. The distance is neither a probability nor a universal confidence score. Even if the true author is absent, someone will rank first.
-
-### Experiment with one edit
-
-Predict what happens if the first *We* in the mystery passage becomes *I*. Then run this experiment without editing any files.
-
-```python
-from pathlib import Path
-
-sample = Path("examples/mystery.txt").read_text(encoding="utf-8")
-refs = {p.stem: profile(p.read_text(encoding="utf-8"))
-        for p in Path("examples/references").glob("*.txt")}
-edited = sample.replace("We", "I", 1)
-for row in compare("edited", edited, refs)["ranking"]:
-    print(row["author"], round(row["distance"], 2))
-# Field 86.96
-# Diary 845.85
-```
-
-Two coordinates change. The *we* rate drops by 1,000/23 and the *I* rate rises by the same amount. Field's distance increases by 2,000/23, or about 86.96.
-
-## 5. Investigate the book challenge
-
-If you have the second-edition companion ZIP, put it one level above this repository and leave it compressed. The archive and novels are excluded from this project.
-
-```powershell
-python inkmatch.py --book ../additional_book_files.zip --html challenge.html
-```
-
-Without the ZIP, open [the precomputed demo](demo.html) locally in a browser and choose **unknown2**.
-
-The `benchmark()` function opens the ZIP with a context manager so Python closes it even if an error occurs. Its nested `read()` function accesses that archive, decodes UTF-8 bytes with optional byte order mark handling, and joins the whitespace-separated items after the first 1,000. This reduces front matter but can discard opening prose. Custom files skip this trimming step.
-
-The `AUTHORS` dictionary maps display names to file stems. A comprehension builds the known profiles. Then `enumerate(AUTHORS, 1)` supplies the numbers for filenames such as `unknown1`. The program attaches each expected author **after** scoring to avoid using the answer in the prediction. Changing dictionary order can break the answer key.
-
-### Distances to all four references
-
-| Sample | Actual author | Doyle | Dickens | Austen | Twain |
-|---|---|---:|---:|---:|---:|
-| The Sign of the Four | Doyle | **90.35** | 134.18 | 195.21 | 163.48 |
-| A Tale of Two Cities | Dickens | **80.21** | 120.22 | 160.88 | 132.22 |
-| Emma | Austen | 197.37 | 197.00 | **81.84** | 233.97 |
-| Adventures of Huckleberry Finn | Twain | 238.43 | 200.01 | 300.59 | **155.89** |
-
-The smallest number in each row wins. The classifier got three of four right, or 75% on these books. One changed prediction would move the score by 25 percentage points. A larger independent test set is needed to estimate performance on new novels.
-
-### Why did Dickens lose?
-
-For *A Tale of Two Cities*, Doyle won by 120.22 − 80.21 = **40.01 points**. To explain that lead, take each word's gap to the runner-up and subtract its gap to the winner.
-
-| Use of “I” | Rate per 1,000 | Absolute gap from mystery |
-|---|---:|---:|
-| Mystery, *A Tale of Two Cities* | 14.24 | 0 |
-| Doyle, *A Study in Scarlet* | 20.16 | 5.92 |
-| Dickens, *Great Expectations* | 34.82 | 20.58 |
-
-The word *I* gave Doyle 20.58 − 5.92 = **14.66 points**. The word *the* added 14.21. Together they explain about 72% of the net lead.
-
-Narrative perspective is a possible confounding variable. Pip narrates *Great Expectations* in the first person, while *A Tale of Two Cities* primarily uses the third person. To test that explanation, collect several novels per author, group them by perspective and compare predictions on held-out books. Keep chapters from the same novel together when splitting the data.
-
-## 6. Read the report and export the data
-
-```powershell
-python inkmatch.py --sample examples/mystery.txt --refs examples/references --html result.html
-Start-Process ./result.html
-python inkmatch.py --sample examples/mystery.txt --refs examples/references --json
-```
-
-Use a fresh HTML filename each time. Opening the file in mode `"x"` prevents overwrites. Invalid text, missing archive entries, bad ZIP files and filesystem errors become command-line errors.
-
-The JSON output is a list. Each result contains `sample`, `words`, `rates` and `ranking`. Benchmark results also include `expected`. The first row in `ranking` is the predicted match. Look at `result["ranking"][0]["author"]` in the earlier Python example.
-
-In `render()`, `Path(__file__).with_name("report.html")` finds the template beside the script. Python serializes the data with `json.dumps()`, escapes literal less-than signs as `\u003c` so embedded labels cannot terminate the script element, and replaces the `__DATA__` placeholder. The report contains labels and aggregate statistics. Review them before sharing.
-
-HTML defines the structure, CSS styles the layout, and JavaScript redraws the chart and table when a sample is selected. Look for these lines in [report.html](../report.html).
-
-```javascript
-const gap=(w,x)=>Math.abs(r.rates[w]-x.rates[w]);
-const edge=w=>gap(w,second)-gap(w,first);
-```
-
-A positive edge favors the winner. A negative edge favors the runner-up. Summing **all** edges gives the net lead before rounding. The display filters for positive values, sorts them from largest to smallest and shows up to six. Their sum can exceed the net lead because the table leaves out opposing evidence.
-
-## 7. Check the implementation
+Run these commands from the terminal in the project folder.
 
 ```powershell
 python -m doctest inkmatch.py
 python -m unittest discover -s tests -v
 ```
 
-The doctest runs the example in the function's docstring. The [nine automated tests](../tests/test_inkmatch.py) check the following properties.
+The first command checks the example inside `profile()`. The [nine unit tests](../tests/test_inkmatch.py) cover counting, invalid inputs, repeated passages, distances, ties, report safety, answer labels, and command-line behavior. They can all pass while Inkmatch still mistakes Dickens for Doyle. They check whether the program applies its rules correctly. The book challenge asks how well those rules identify an author.
 
-| Test | What it checks |
+### Five exercises
+
+| Try this | Check your answer |
 |---|---|
-| `test_rates` | Case and apostrophe normalization preserve the intended counts. |
-| `test_empty` | Empty, numeric and untracked input raise an error. |
-| `test_length_invariance` | Repeating a passage preserves relative frequencies. |
-| `test_distance` | A two-word example yields distances of 0 and 1,000. |
-| `test_tie` | Identical scores sort alphabetically. |
-| `test_too_few_references` | An empty reference set is rejected. |
-| `test_report_escapes_markup` | A sample label containing markup stays inside the data. |
-| `test_labels_do_not_control_predictions` | A synthetic ZIP with misleading labels still produces text-based predictions. |
-| `test_command_line` | A separate process produces JSON and HTML and refuses an overwrite. |
+| Add five new words to `WORDS`. | Confirm there are 109 unique entries and see which scores change. |
+| Calculate accuracy from the book results. | Compare each first-place label with `expected`. You should get 3 out of 4. |
+| Build a confusion matrix, a table of actual versus predicted authors. | Put actual authors in rows and predictions in columns. Three entries fall on the diagonal. The fourth belongs in the Dickens row and Doyle column. |
+| Replace Manhattan distance with Euclidean distance. | Square the gaps, add them, and take the square root. The edited Field example should score about 61.49. Revisit the report because its current word contributions assume Manhattan distance. |
+| Use several reference books per author. | Compare the closest individual book with each author’s average profile. Test both methods on the same unseen novels. |
 
-The [GitHub Actions workflow](../.github/workflows/tests.yml) runs both commands on pushes and pull requests across Python 3.11, 3.12, 3.13 and 3.14. Passing the suite confirms the checked behavior. Measuring accuracy on unseen books requires a separate evaluation.
+For a longer project, reproduce the scores with NumPy, then compare different classifiers on the same books. Try tracking pairs of adjacent words to capture word order. Keep a fresh set of novels for the final evaluation so you can tell whether any improvement carries over.
 
-## 8. Practice and extend the project
-
-Before editing the code, try explaining why two different passages can tie, why repeating a passage preserves its rates, and why the Dickens error might persist even if every test passes.
-
-| Exercise | How to check your work |
-|---|---|
-| Add five tracked words | Confirm there are 109 distinct features and compare the new rankings with the original runs. |
-| Calculate benchmark accuracy | Count rows whose first author equals the expected author. Skip custom samples without an answer key. |
-| Implement Euclidean distance | Take the square root of the sum of squared gaps. The two 500-point gaps above should give about 707.11. Update report explanations because the existing additive edges assume Manhattan distance. |
-| Build a confusion matrix | Put actual authors in rows and predictions in columns. The original matrix should have a total of four, three on the diagonal and one in the Dickens row under Doyle. |
-| Support multiple books per author | Keep test novels separate and compare nearest-book predictions with predictions based on mean author profiles. |
-
-### A learning path from here
-
-1. **Python foundations.** Rebuild the frequency calculation with a loop and a comprehension, then test both against the same input.
-2. **Numerical computing.** Use NumPy arrays in a fixed word order. Verify that the sum of absolute differences reproduces every original distance.
-3. **Classical machine learning.** Collect more labeled books. Compare nearest neighbors with logistic regression on identical data splits.
-4. **Natural language processing.** Add character or word n-grams to capture local order. Fit any learned vocabulary on training data alone.
-5. **Neural networks.** With enough independent examples, train a small PyTorch classifier and compare its held-out errors with the baseline.
-6. **Transformers.** Explore contextual embeddings and test whether changes in topic or narrator affect the predictions.
-7. **Deployment.** Package the classifier behind an API, record the feature set and model version, and monitor changes in input quality.
-
-Keep the original scores as a baseline. Once you use the four novels to choose improvements, reserve fresh books for the final evaluation.
+[Return to the quick start](../README.md#try-the-example)
