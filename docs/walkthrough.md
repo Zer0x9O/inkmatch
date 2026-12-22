@@ -90,6 +90,22 @@ $$
 D = \frac{1000}{23} + \frac{1000}{23} = \frac{2000}{23} \approx 86.96
 $$
 
+### Why one edit changes two rates
+
+```mermaid
+flowchart TD
+    A["Replace the first We with I in 23 words"]
+    A --> B["We drops from 3 uses to 2"]
+    A --> C["I rises from 0 uses to 1"]
+    B --> D["Rate falls by 43.48 per 1,000"]
+    C --> E["Rate rises by 43.48 per 1,000"]
+    D --> F["Add the absolute gaps"]
+    E --> F
+    F --> G["Distance to Field rises from 0 to 86.96"]
+```
+
+### Run the experiment
+
 To check the prediction, open a terminal in the folder containing `inkmatch.py`, type `python`, and paste this complete example. It changes a string in memory and leaves the files untouched.
 
 ```python
@@ -133,7 +149,7 @@ The three numbers are the total words, the number of tracked words, and the rate
 
 ## Why Doyle outranked Dickens
 
-Open [demo.html](demo.html) in a browser from your downloaded copy and select **unknown2**. The mystery book is *A Tale of Two Cities* by Charles Dickens. Inkmatch picked Arthur Conan Doyle.
+Open [demo.html](demo.html) in a browser from your downloaded copy and select **A Tale of Two Cities**. Charles Dickens wrote the novel. Inkmatch picked Arthur Conan Doyle.
 
 The four columns below show distances to each author’s reference book. Read across each row. The **smallest number** wins.
 
@@ -160,6 +176,22 @@ Subtract the winner’s gap from the runner-up’s gap. For *I*, that gives **20
 
 The report shows up to six words that favor the winner. Other words may favor the runner-up, so the displayed values can add up to more than the final lead. To recover the exact lead, include positive and negative contributions from all 104 words before rounding.
 
+### From prediction to evaluation
+
+Inkmatch chooses the closest reference before it checks the answer. The book challenge supplies the true author, so we can see where the prediction went wrong.
+
+```mermaid
+flowchart TD
+    A["Count words and normalize the rates"] --> B["Compare the sample with each reference"]
+    B --> C["Choose the nearest reference"]
+    C --> D{"Is the true author known?"}
+    D -->|No| E["Leave accuracy unscored"]
+    D -->|Yes| F{"Does the prediction match?"}
+    F -->|Yes| G["Count a correct prediction"]
+    F -->|No| H["Inspect the words behind the error"]
+    H --> I["Test an explanation on new books"]
+```
+
 ### What could explain the mistake?
 
 Pip tells *Great Expectations* in the first person. *A Tale of Two Cities* mostly uses third-person narration. That difference could explain why the two Dickens books use *I* at different rates.
@@ -169,6 +201,28 @@ To test this idea, compare several books per author and group them by narrative 
 Inkmatch got three of four predictions right. One changed result would move the score by 25 percentage points. The 75% figure describes this exercise alone.
 
 ## Find the math in the code
+
+### How the program runs
+
+Both input modes use the same scoring functions. The `--html` flag saves a report in addition to whichever output you choose for the terminal.
+
+```mermaid
+flowchart TD
+    A["main() reads the arguments"] --> B{"Which input?"}
+    B -->|Custom files| C["Read the sample and references"]
+    B -->|Book archive| D["benchmark() reads the novels"]
+    C --> E["profile() builds reference profiles"]
+    D --> E
+    E --> F["compare() profiles the sample and ranks the references"]
+    F --> G{"Save HTML?"}
+    G -->|Yes| H["render() builds the page"]
+    H --> I{"Print JSON?"}
+    G -->|No| I
+    I -->|Yes| J["Print JSON"]
+    I -->|No| K["Print the ranking"]
+```
+
+### Read the scoring expressions
 
 Start with `profile()` and `compare()` in [inkmatch.py](../inkmatch.py). These two functions do the counting and scoring.
 
@@ -229,6 +283,26 @@ python -m unittest discover -s tests -v
 
 The first command checks the example inside `profile()`. The [nine unit tests](../tests/test_inkmatch.py) cover counting, invalid inputs, repeated passages, distances, ties, report safety, answer labels, and command-line behavior. They can all pass while Inkmatch still mistakes Dickens for Doyle. They check whether the program applies its rules correctly. The book challenge asks how well those rules identify an author.
 
+### How GitHub checks changes
+
+The [test workflow](../.github/workflows/tests.yml) starts one job for each Python version. Each job runs the same two commands shown above.
+
+```mermaid
+flowchart TD
+    A["Push or pull request"] --> B["GitHub Actions starts four jobs"]
+    B --> C["Python 3.11"]
+    B --> D["Python 3.12"]
+    B --> E["Python 3.13"]
+    B --> F["Python 3.14"]
+    C --> G["Run the doctest and unit tests in each job"]
+    D --> G
+    E --> G
+    F --> G
+    G --> H{"Did all four jobs pass?"}
+    H -->|Yes| I["Checks passed"]
+    H -->|No| J["Open the failed job to inspect its log"]
+```
+
 ### Five exercises
 
 | Try this | Check your answer |
@@ -240,5 +314,7 @@ The first command checks the example inside `profile()`. The [nine unit tests](.
 | Use several reference books per author. | Compare the closest individual book with each author’s average profile. Test both methods on the same unseen novels. |
 
 For a longer project, reproduce the scores with NumPy, then compare different classifiers on the same books. Try tracking pairs of adjacent words to capture word order. Keep a fresh set of novels for the final evaluation so you can tell whether any improvement carries over.
+
+AI helped generate the flowcharts in this walkthrough.
 
 [Return to the quick start](../README.md#try-the-example)
