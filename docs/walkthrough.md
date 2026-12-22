@@ -283,25 +283,7 @@ python -m unittest discover -s tests -v
 
 The first command checks the example inside `profile()`. The [nine unit tests](../tests/test_inkmatch.py) cover counting, invalid inputs, repeated passages, distances, ties, report safety, answer labels, and command-line behavior. They can all pass while Inkmatch still mistakes Dickens for Doyle. They check whether the program applies its rules correctly. The book challenge asks how well those rules identify an author.
 
-### How GitHub checks changes
-
-The [test workflow](../.github/workflows/tests.yml) starts one job for each Python version. Each job runs the same two commands shown above.
-
-```mermaid
-flowchart TD
-    A["Push or pull request"] --> B["GitHub Actions starts four jobs"]
-    B --> C["Python 3.11"]
-    B --> D["Python 3.12"]
-    B --> E["Python 3.13"]
-    B --> F["Python 3.14"]
-    C --> G["Run the doctest and unit tests in each job"]
-    D --> G
-    E --> G
-    F --> G
-    G --> H{"Did all four jobs pass?"}
-    H -->|Yes| I["Checks passed"]
-    H -->|No| J["Open the failed job to inspect its log"]
-```
+See [how GitHub checks changes](../.github/workflows/README.md) for the automated test workflow and flowchart.
 
 ### Five exercises
 
