@@ -4,6 +4,8 @@
 
 Python 3.11+ · Standard library only · Runs offline
 
+[Read the Python walkthrough](docs/walkthrough.md) to trace a prediction, investigate the Dickens error, and try five exercises.
+
 ## Try it in a minute
 
 Open [the interactive report](docs/demo.html) in a browser after downloading the repository. Select **unknown2** to investigate the one wrong prediction. The report contains aggregate counts and rates, so you can explore all four results without the original novels.
