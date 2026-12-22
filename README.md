@@ -97,4 +97,4 @@ python -m unittest discover -s tests -v
 ## Project background
 
 Chapter 11 of *Learn AI-Assisted Python Programming*, second edition, by Leo Porter and Daniel Zingaro (Manning), inspired this project. ChatGPT assisted with implementation, testing, and documentation. Inkmatch runs locally without an AI service. The repository excludes the book, publisher code, and companion texts.
-AI assistance was used for the visual design, layout, and CSS styling of demo.html and report.html.
+AI assistance was used for the visual design, layout, and CSS styling of [demo.html](docs/demo.html) and [report.html](report.html).
